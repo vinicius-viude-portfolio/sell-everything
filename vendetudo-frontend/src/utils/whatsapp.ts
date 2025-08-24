@@ -3,7 +3,8 @@ import { WHATSAPP_NUMBER, currencyFmt } from '../config';
 
 export function encodeWhatsAppMessage(p: Product): string {
   const lines = [
-    `Olá! Tenho interesse no produto: ${p.name} (ID: ${p.id}).`,
+    `Olá! Tenho interesse no produto: ${p.name}.`,
+    `${p.description}`,
     `Preço: ${currencyFmt.format(p.price)}`,
     `Forma de retirada: ${p.pickupMethod}`,
   ];

@@ -49,7 +49,7 @@ services:
     restart: unless-stopped
 
   web:
-    image: viniciusdemartinviude/vendetudo-web:v1.0.0    # <-- sua imagem publicada
+    image: viniciusdemartinviude/vendetudo-web:v1.1.0    # <-- sua imagem publicada
     depends_on:
       - api
     restart: unless-stopped
