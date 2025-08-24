@@ -1,0 +1,29 @@
+{
+    email admin@reciclaesg.com.br
+}
+
+# Site principal
+reciclaesg.com.br, www.reciclaesg.com.br {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+	}
+
+	handle_path /api/* {
+		reverse_proxy api:8080
+	}
+
+	handle {
+		reverse_proxy web:80
+	}
+}
+
+# Host público das imagens do MinIO
+files.reciclaesg.com.br {
+	encode zstd gzip
+	reverse_proxy minio:9000
+}

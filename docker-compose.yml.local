@@ -1,0 +1,79 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    container_name: vendetudo_pg
+    environment:
+      POSTGRES_USER: vendetudo
+      POSTGRES_PASSWORD: vendetudo
+      POSTGRES_DB: vendetudo
+    ports: ["5432:5432"]
+    volumes: [ "pg_data:/var/lib/postgresql/data" ]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vendetudo -d vendetudo"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio
+    container_name: vendetudo_minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: vendetudo
+      MINIO_ROOT_PASSWORD: vendetudo123
+    ports:
+      - "9000:9000"  # S3 API
+      - "9001:9001"  # Console
+    volumes: [ "minio_data:/data" ]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ./vendetudo-backend
+      dockerfile: VendeTudo.Api/Dockerfile
+    container_name: vendetudo_api
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Development"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=vendetudo;Username=vendetudo;Password=vendetudo"
+      Jwt__Issuer: "VendeTudo"
+      Jwt__Audience: "VendeTudo"
+      Jwt__Key: "Ln52mQB7AsiUZNXmt67q6zZ4Bfl7gh8X3v1CTeHWnNk="
+      Minio__Endpoint: "minio:9000"
+      Minio__AccessKey: "vendetudo"
+      Minio__SecretKey: "vendetudo123"
+      Minio__Bucket: "images"
+      Minio__UseSSL: "false"
+      Admin__Email: "admin@vendetudo"
+      Admin__Password: "changeme"
+    depends_on:
+      db:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    # opcional: expor porta do backend para testar direto
+    ports:
+      - "5246:8080"
+
+
+  web:
+    build:
+      context: ./vendetudo-frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE: "/api"
+    container_name: vendetudo_web
+    depends_on:
+      - api
+    ports:
+      - "80:80"  # acesse http://localhost:8080
+    # nenhuma env aqui; tudo é estático no Nginx
+
+volumes:
+  pg_data:
+  minio_data:

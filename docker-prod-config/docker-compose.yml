@@ -1,0 +1,72 @@
+version: "3.9"
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASS}
+      POSTGRES_DB: ${PG_DB}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_PASS}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    restart: unless-stopped
+
+  api:
+    image: viniciusdemartinviude/vendetudo-api:v1.0.0   # <-- sua imagem publicada
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ConnectionStrings__Default: "Host=db;Port=5432;Database=${PG_DB};Username=${PG_USER};Password=${PG_PASS}"
+      Jwt__Issuer: "VendeTudo"
+      Jwt__Audience: "VendeTudo"
+      Jwt__Key: "${JWT_KEY}"
+      Minio__Endpoint: "minio:9000"
+      Minio__AccessKey: "${MINIO_USER}"
+      Minio__SecretKey: "${MINIO_PASS}"
+      Minio__Bucket: "images"
+      Minio__UseSSL: "false"
+      Minio__PublicBaseUrl: "https://files.reciclaesg.com.br"
+      Admin__Email: "${ADMIN_EMAIL}"
+      Admin__Password: "${ADMIN_PASS}"
+    depends_on:
+      - db
+      - minio
+    # opcional expor swagger para debug
+    ports:
+      - "5246:8080"
+    restart: unless-stopped
+
+  web:
+    image: viniciusdemartinviude/vendetudo-web:v1.0.0    # <-- sua imagem publicada
+    depends_on:
+      - api
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2.8
+    container_name: vendetudo_caddy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  pg_data:
+  minio_data:
+  caddy_data:
+  caddy_config:
